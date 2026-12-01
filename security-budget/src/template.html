@@ -1,0 +1,468 @@
+<title>Security Budget</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column; header, controls, three linked charts (BTC + USD, ratio, price), yearly table, methodology. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --line: #e3e6eb;
+  --grid: #eef0f3;
+  --text: #191b1f;
+  --text-2: #5f6670;
+  --btc: #257de0;
+  --usd: #f47230;
+  --price: #3b4150;
+  --miner: #00a383;
+  --subsidy: #d99500;
+  --fees: #d9578c;
+  --ratio: #6a4ce2;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #111317; --surface: #191b20; --line: #2a2e36; --grid: #23262d;
+    --text: #eceef1; --text-2: #9aa1ab; --btc: #338ced; --usd: #e76624; --price: #c9ced6;
+    --miner: #00b894; --subsidy: #e0a106; --fees: #e86a9c; --ratio: #9887ef;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #111317; --surface: #191b20; --line: #2a2e36; --grid: #23262d;
+  --text: #eceef1; --text-2: #9aa1ab; --btc: #338ced; --usd: #e76624; --price: #c9ced6;
+  --miner: #00b894; --subsidy: #e0a106; --fees: #e86a9c; --ratio: #9887ef;
+}
+body {
+  background: var(--bg); color: var(--text); font-family: var(--font-body);
+  padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: max(1180px, 67vw); margin: 0 auto; display: grid; gap: 20px; }
+header { display: grid; gap: 6px; }
+.eyebrow { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+h1 { margin: 0; font-size: clamp(22px, 3vw, 30px); font-weight: 600; text-wrap: balance; }
+.byline { margin: 0 0 6px; font-size: 13px; color: var(--text-2); }
+/* body text: intro, "Proč sledovat poměr" and Metodika share one style */
+.sub, .method p, .method li { margin: 0; color: var(--text-2); line-height: 1.5; }
+.sub + .sub { margin-top: 10px; }
+.method p + p { margin-top: 4px; } /* + grid gap 12px = same 16px as .sub */
+.sub strong, .method strong, .method b { color: var(--text); font-weight: 600; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 6px; display: grid; gap: 8px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.legend label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+.legend input { margin: 0; width: 15px; height: 15px; accent-color: var(--text); cursor: pointer; }
+.legend input:focus-visible { outline: 2px solid var(--btc); outline-offset: 2px; }
+.legend label:has(input:not(:checked)) { color: var(--text-2); }
+.legend label:has(input:not(:checked)) .sw { opacity: .35; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sw { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { font: 500 12px var(--font-data); background: transparent; color: var(--text-2); border: 0; padding: 6px 10px; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+.seg button:focus-visible { outline: 2px solid var(--btc); outline-offset: -2px; }
+#chart { width: 100%; height: 1104px; }
+@media (max-width: 600px) { #chart { height: 920px; } }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+summary { cursor: pointer; font-weight: 500; }
+.tbl { overflow-x: auto; margin-top: 10px; max-height: 420px; }
+table { border-collapse: collapse; width: 100%; font-family: var(--font-data); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--text-2); font-weight: 500; position: sticky; top: 0; background: var(--surface); }
+.yearly { padding: 16px 16px 12px; gap: 10px; }
+.yearly h2 { margin: 0; font-size: 17px; font-weight: 600; text-wrap: balance; }
+.note { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.yearly-tbl { max-height: none; margin-top: 0; }
+.yearly .rcell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.yearly .rbar { display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: var(--grid); position: relative; overflow: hidden; }
+.yearly .rbar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ratio); }
+.yearly tr.hi td { font-weight: 500; }
+.yearly .tag { font-size: 11px; color: var(--text-2); font-weight: 400; margin-left: 6px; }
+a { color: var(--btc); text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--btc); outline-offset: 2px; border-radius: 2px; }
+.method { display: grid; gap: 12px; padding-block: 8px; }
+.method h2 { margin: 0; font-size: 22px; font-weight: 600; }
+.method h3 { margin: 10px 0 0; font-size: 15px; font-weight: 600; }
+.method ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.method .sources a { word-break: break-all; }
+.formula { font-family: var(--font-data); font-size: 13px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; overflow-x: auto; }
+.formula div { white-space: nowrap; }
+.formula span { color: var(--ratio); }
+footer { font-size: 12px; color: var(--text-2); line-height: 1.5; }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Bitcoin · on-chain · bezpečnost</div>
+    <h1>Security Budget</h1>
+    <p class="byline">Autor: David Kacetl · <time datetime="2026-12-01">1. 12. 2026</time></p>
+    <p class="sub">Security budget je souhrnná odměna, kterou bitcoin platí těžařům za proof-of-work: nově vytěžené BTC (block subsidy) plus transakční poplatky. Tak ho vymezuje například Cambridge Centre for Alternative Finance ve zprávě <a href="https://www.jbs.cam.ac.uk/faculty-research/centres/alternative-finance/publications/funding-bitcoins-future-paying-for-security-as-the-block-subsidy-fades/" target="_blank" rel="noopener">Funding Bitcoin’s Future</a>. Otázka je, jestli tenhle rozpočet stačí. Eric Budish v článku <a href="https://www.nber.org/papers/w24717" target="_blank" rel="noopener">The Economic Limits of Bitcoin and the Blockchain</a> (NBER) formuluje podmínku, že útok se nesmí vyplatit: jeho cena musí převýšit to, co by útočník získal. Cena poctivé těžby přitom není jednorázová investice, ale průběžný tok, který síť platí každý den znovu. Rozpočet je proto potřeba srovnávat s tím, o kolik by útočník mohl síť připravit.</p>
+    <p class="sub">Často se security budget poměřuje s cenou bitcoinu nebo s jeho tržní kapitalizací: roční odměna těžařů se vyjádří jako procento kapitalizace, případně se rostoucí cena bere jako důkaz, že je síť zabezpečená stále lépe. Vypadá to intuitivně, protože čím víc bitcoin stojí, tím víc je prý co chránit. Takové srovnání ale neměří to, co by útočník mohl získat. Vyšší cena sice zvedne odměnu těžařů v dolarech, stejnou měrou ale zvedne i dolarovou hodnotu každé platby, kterou by šlo zvrátit, takže sama o sobě bezpečnost nezvyšuje. Kapitalizace zase předpokládá, že útok ohrožuje všechny existující mince najednou, a to neplatí.</p>
+    <p class="sub">Proč kapitalizace jako měřítko nesedí? Bitcoin není pokladnice, ve které by ležela celá kapitalizace a dala se najednou vykrást: mince jsou rozdělené mezi miliony klíčů a útok s většinou výkonu k nim přístup nedává. Kapitalizace je navíc jen poslední cena vynásobená všemi existujícími mincemi. Kdyby se jich velká část začala prodávat, cena by se propadla, takže ji nikdo nemůže skutečně vybrat. Je to zjednodušený model pro rychlou představu o velikosti sítě, ne skutečná hodnota ukrytá v bitcoinu.</p>
+    <p class="sub">Co může útočník získat, určuje především <strong>přenesená hodnota</strong>. Útok s většinou výpočetního výkonu dovoluje jen přepsat nedávné bloky: vrátit vlastní platbu, za kterou už útočník dostal zboží nebo jiné aktivum (double spend), případně blokovat cizí transakce. Už <a href="https://bitcoin.org/bitcoin.pdf" target="_blank" rel="noopener">whitepaper</a> popisuje útočníka jako někoho, kdo se může pokusit jen získat zpět peníze, které sám nedávno utratil. Možná kořist tedy roste s tím, kolik hodnoty se na blockchainu přenáší.</p>
+    <p class="sub">Samotná přenesená hodnota ale o bezpečnosti nic neříká. Platby chrání proof-of-work, který vytvářejí těžaři, a výpočetního výkonu je zhruba tolik, kolik jim síť platí: v konkurenci do těžby investují přibližně to, co jim vynáší. <strong>Odměna těžařů je tedy cena, kterou by útočník musel přeplatit, a přenesená hodnota je to, co by mohl získat.</strong> Proto se počítá jejich poměr, tedy kolik dolarů zabezpečení připadá na každý přenesený dolar. Cena BTC slouží jen k převodu obou stran na dolary, takže poměr na ní téměř nezávisí.</p>
+    <p class="sub">Graf proto ukazuje přenesenou hodnotu mezi nezávislými majiteli a odměnu těžařů, obojí v dolarech, a jejich poměr. Jak se počítá, je popsané v části <a href="#metodika">Metodika</a> pod grafem.</p>
+  </header>
+
+
+  <section class="panel">
+    <div class="bar">
+      <fieldset class="legend" id="toggles">
+        <legend class="sr">Zobrazené křivky</legend>
+        <label for="t-btc"><input type="checkbox" id="t-btc" data-series="Objem BTC"><i class="sw" style="background:var(--btc)"></i>Objem v BTC (pravá osa)</label>
+        <label for="t-usd"><input type="checkbox" id="t-usd" data-series="Hodnota USD" checked><i class="sw" style="background:var(--usd)"></i>Přenesená hodnota v USD (levá osa)</label>
+        <label for="t-miner"><input type="checkbox" id="t-miner" data-series="Těžaři USD" checked><i class="sw" style="background:var(--miner)"></i>Odměna těžařů v USD (levá osa)</label>
+        <label for="t-subsidy"><input type="checkbox" id="t-subsidy" data-series="Nové BTC USD"><i class="sw" style="background:var(--subsidy)"></i>z toho nově vytěžené BTC</label>
+        <label for="t-fees"><input type="checkbox" id="t-fees" data-series="Poplatky USD"><i class="sw" style="background:var(--fees)"></i>z toho poplatky</label>
+        <label for="t-ratio"><input type="checkbox" id="t-ratio" data-series="Poměr" checked><i class="sw" style="background:var(--ratio)"></i>Těžaři / přenesená hodnota v % (dolní graf)</label>
+        <label for="t-price"><input type="checkbox" id="t-price" data-series="Cena BTC" checked><i class="sw" style="background:var(--price)"></i>Cena BTC (horní graf)</label>
+      </fieldset>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Vyhlazení" id="smooth">
+          <button type="button" id="m-1" data-m="1">Denně</button>
+          <button type="button" id="m-7" data-m="7" aria-pressed="true">7D</button>
+          <button type="button" id="m-30" data-m="30">30D</button>
+        </div>
+        <div class="seg" role="group" aria-label="Období" id="range">
+          <button type="button" id="r-3m" data-r="90">3M</button>
+          <button type="button" id="r-1y" data-r="365">1Y</button>
+          <button type="button" id="r-4y" data-r="1461">4Y</button>
+          <button type="button" id="r-all" data-r="0" aria-pressed="true">ALL</button>
+        </div>
+        <div class="seg" role="group" aria-label="Měřítko" id="scale">
+          <button type="button" id="s-lin" data-s="value" aria-pressed="true">Lin</button>
+          <button type="button" id="s-log" data-s="log">Log</button>
+        </div>
+      </div>
+    </div>
+    <div id="chart" role="img" aria-label="Grafy od roku 2009 nad sebou: cena BTC, přenesená hodnota a odměna těžařů v USD, poměr odměny těžařů k přenesené hodnotě"></div>
+  </section>
+
+  <section class="method" aria-labelledby="why-h">
+    <h2 id="why-h">Proč sledovat poměr</h2>
+    <p>Poměr říká, kolik dolarů dostanou těžaři na každý dolar, který na blockchainu změní majitele. Obě strany se přepočítávají stejnou denní cenou, takže na ceně BTC téměř nezávisí a ukazuje jen to podstatné: jestli zabezpečení drží krok s hodnotou, kterou síť skutečně vypořádává.</p>
+    <p>Čím nižší poměr, tím víc přenesené hodnoty připadá na každý dolar zabezpečení a tím víc by se útok mohl vyplatit. Když objem roste rychleji než odměna těžařů, je síť vzhledem ke svému použití zabezpečená hůř, i když cena i odměna v dolarech rostou.</p>
+    <p>Poměr ukazuje i dlouhodobou udržitelnost. Nově vytěžených BTC každým halvingem ubývá na polovinu, a pokud nemá poměr klesat, musí je postupně nahradit poplatky.</p>
+  </section>
+
+  <section class="panel yearly">
+    <h2>Kolik z přenesené hodnoty dostali těžaři</h2>
+    <p class="note">Roční součet odměny těžařů (nově vytěžené BTC + poplatky) vydělený ročním součtem přenesené hodnoty, obojí v USD podle denní ceny. Na začátku sítě se mezi entitami skoro nic neposílalo, proto je poměr v prvních letech tak vysoký.</p>
+    <div class="tbl yearly-tbl">
+      <table id="yearly">
+        <thead><tr><th>Rok</th><th>Přenesená hodnota</th><th>Odměna těžařů</th><th>z toho poplatky</th><th>Těžaři / hodnota</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="note" id="yearly-foot"></p>
+  </section>
+
+  <section class="method" id="metodika" aria-labelledby="metodika-h">
+    <h2 id="metodika-h">Metodika</h2>
+
+    <h3>Jak poměr číst</h3>
+    <p>Samotná částka v dolarech neříká, jestli je bezpečnost dostatečná. Tady ji proto dáváme do poměru s hodnotou, kterou síť skutečně vypořádává: kolik dolarů jde těžařům na každý dolar, který na blockchainu změní majitele. Za posledních 365 dní je to <b id="m-ratio">–</b>, neboli jeden dolar zabezpečení připadá na zhruba <b id="m-cover">–</b> přenesené hodnoty.</p>
+    <p>Čím nižší poměr, tím víc hodnoty stojí na každém dolaru zabezpečení. Útočník, který by chtěl zvrátit velkou platbu, porovnává možný zisk s cenou výpočetního výkonu. Když objem přenášené hodnoty roste rychleji než odměna těžařů, roste i potenciální zisk z útoku vůči jeho ceně. Vysoký poměr naopak znamená, že síť platí za bezpečnost hodně vzhledem k tomu, kolik se jí reálně používá.</p>
+    <p>Druhým důvodem je dlouhodobá udržitelnost. Subsidy se každým halvingem snižuje, a pokud nemá bezpečnost klesat, musí ji postupně nahradit poplatky. Za posledních 365 dní tvořily poplatky jen <b id="m-fee">–</b> odměny těžařů; zabezpečení tedy stále stojí téměř celé na nově vytěžených BTC. Sloupec „z toho poplatky“ v roční tabulce ukazuje, jak se to v čase měnilo.</p>
+
+    <h3>Jak se počítá</h3>
+    <div class="formula">
+      <div><span>přenesená hodnota<sub>den</sub></span> = entity-adjusted transfer volume<sub>den</sub> [BTC] × cena BTC<sub>den</sub></div>
+      <div><span>odměna těžařů<sub>den</sub></span> = (block subsidy<sub>den</sub> + transakční poplatky<sub>den</sub>) [BTC] × cena BTC<sub>den</sub></div>
+      <div><span>poměr za období</span> = Σ odměna těžařů / Σ přenesená hodnota</div>
+    </div>
+    <p>Entity-adjusted transfer volume počítá jen převody mezi různými entitami. Adresy, které patří stejnému vlastníkovi (burza, peněženka, těžař), jsou heuristicky sloučené do jedné entity a přesuny uvnitř ní se nezapočítávají; jinak by objem nafukovaly změnové výstupy a interní přesuny. Poměr za delší období je podíl součtů, ne průměr denních poměrů, aby dny s malým objemem neměly nepřiměřenou váhu. Stejně se chová vyhlazení 7D a 30D v grafu.</p>
+
+    <h3>Omezení</h3>
+    <ul>
+      <li>Sloučení adres do entit je odhad. Část převodů mezi nezávislými majiteli může chybět a část interních přesunů může zůstat.</li>
+      <li>Počítá se jen to, co se vypořádá na blockchainu. Převody uvnitř burz, na Lightning Network nebo v jiných vrstvách v objemu nejsou.</li>
+      <li>Odměna těžařů je hrubý příjem. Neodečítají se náklady na elektřinu, hardware ani financování.</li>
+      <li>Obě strany se přepočítávají stejnou denní cenou, takže poměr na ceně téměř nezávisí; liší se jen tím, jak se objem a odměna rozkládají v rámci období.</li>
+      <li>Pro rok 2009 CoinGlass cenu nemá, poměr je v tabulce spočítaný v BTC. Rok 2010 zahrnuje jen dny od 17. 7., kdy cena existuje.</li>
+    </ul>
+
+    <h3>Zdroj dat</h3>
+    <p>Všechny řady pocházejí z CoinGlass (denní data, staženo 1. 12. 2026, období 3. 1. 2009 – 30. 11. 2026):</p>
+    <ul class="sources">
+      <li>Entity-Adjusted Total Transfer Volume (BTC): <a href="https://www.coinglass.com/pro/onchain/bitcoin-entity-adjusted-total-transfer-volume" target="_blank" rel="noopener">coinglass.com/pro/onchain/bitcoin-entity-adjusted-total-transfer-volume</a></li>
+      <li>Total Miner Revenue (BTC): <a href="https://www.coinglass.com/pro/onchain/bitcoin-daily-miner-revenue" target="_blank" rel="noopener">coinglass.com/pro/onchain/bitcoin-daily-miner-revenue</a></li>
+      <li>Block Reward Revenue (BTC): <a href="https://www.coinglass.com/pro/onchain/bitcoin-miner-block-reward-revenue" target="_blank" rel="noopener">coinglass.com/pro/onchain/bitcoin-miner-block-reward-revenue</a></li>
+      <li>Total Transaction Fees (sats, převedeno na BTC): <a href="https://www.coinglass.com/pro/onchain/bitcoin-total-transaction-fees" target="_blank" rel="noopener">coinglass.com/pro/onchain/bitcoin-total-transaction-fees</a></li>
+      <li>Cena BTC (USD): řada „BTC price“ zobrazená na stejných stránkách, k dispozici od 17. 7. 2010.</li>
+    </ul>
+    <p class="note">Kontrola konzistence: block subsidy + poplatky dávají pro každý den Total Miner Revenue (rozdíl pod 10<sup>−11</sup> BTC).</p>
+  </section>
+
+  <section class="method" aria-labelledby="zaver-h">
+    <h2 id="zaver-h">Závěr</h2>
+    <p>Za posledních deset celých let (<span id="z-span">–</span>) se roční poměr odměny těžařů k přenesené hodnotě držel stabilně pod 1 %, v rozmezí <b id="z-min">–</b> až <b id="z-max">–</b>. Velké výkyvy z prvních let, kdy se bitcoin teprve začínal používat, zmizely, přestože mezitím proběhlo několik halvingů a cena BTC několikrát prudce klesla i vzrostla.</p>
+    <p id="z-lower"></p>
+    <p>To naznačuje, že bezpečnostní poměr mohl najít určitou rovnováhu: odměna těžařů roste a klesá zhruba v souladu s hodnotou, kterou síť přenáší. Pokud tahle rovnováha vydrží i ve chvíli, kdy bude nově vytěžených BTC ubývat a jejich roli budou muset převzít poplatky, může být bezpečnost bitcoinu jako systému pro přenos, a tím i uchování hodnoty, dlouhodobě udržitelná.</p>
+  </section>
+
+  <details>
+    <summary>Tabulka — posledních 90 dní (denní hodnoty)</summary>
+    <div class="tbl"><table id="tbl"><thead><tr><th>Datum</th><th>Objem (BTC)</th><th>Cena (USD)</th><th>Hodnota (USD)</th><th>Těžaři (BTC)</th><th>Těžaři (USD)</th><th>Těžaři / hodnota</th></tr></thead><tbody></tbody></table></div>
+  </details>
+
+  <footer>Zdroj: CoinGlass, „Bitcoin Entity-Adjusted Total Transfer Volume“, „Total Miner Revenue“, „Block Reward Revenue“, „Total Transaction Fees“ a cena BTC ze stejných stránek, staženo 1. 12. 2026. Data 3. 1. 2009 – 30. 11. 2026, 6 541 dní.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+<script>
+const D = /*DATA*/;
+const DAY = 86400000;
+const n = D.v.length;
+const ts = i => D.start + i * DAY;
+const toUsd = arr => arr.map((v, i) => D.p[i] == null ? null : v * D.p[i]);
+const usd = toUsd(D.v), minerUsd = toUsd(D.r), subsidyUsd = toUsd(D.s), feesUsd = toUsd(D.f);
+const fmtPct = x => x == null || !isFinite(x) ? '–' : (x * 100).toLocaleString('cs-CZ', { maximumFractionDigits: x < 0.01 ? 3 : 2 }) + ' %';
+
+const fmtDate = t => new Date(t).toISOString().slice(0, 10);
+const fmtBig = x => x == null ? '–' : x >= 1e12 ? (x / 1e12).toFixed(2) + 'T' : x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'K' : x.toFixed(x < 10 ? 2 : 0);
+const fmtNum = (x, d = 0) => x == null ? '–' : x.toLocaleString('cs-CZ', { maximumFractionDigits: d, minimumFractionDigits: d });
+const fmtUsd = x => x == null ? '–' : '$' + (x < 1 ? x.toFixed(3) : fmtNum(x, x < 100 ? 2 : 0));
+
+// trailing moving average; null until the window is full of values
+function smooth(arr, w) {
+  if (w === 1) return arr;
+  const out = new Array(arr.length).fill(null);
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] != null) { sum += arr[i]; cnt++; }
+    if (i >= w && arr[i - w] != null) { sum -= arr[i - w]; cnt--; }
+    if (i >= w - 1 && cnt === w) out[i] = sum / w;
+  }
+  return out;
+}
+
+// table
+document.querySelector('#tbl tbody').innerHTML = Array.from({ length: 90 }, (_, j) => n - 1 - j)
+  .map(i => `<tr><td>${fmtDate(ts(i))}</td><td>${fmtNum(D.v[i])}</td><td>${fmtUsd(D.p[i])}</td><td>${fmtUsd(usd[i])}</td><td>${fmtNum(D.r[i], 2)}</td><td>${fmtUsd(minerUsd[i])}</td><td>${fmtPct(minerUsd[i] / usd[i])}</td></tr>`).join('');
+
+// yearly miner share
+(() => {
+  const years = new Map();
+  for (let i = 0; i < n; i++) {
+    const y = new Date(ts(i)).getUTCFullYear();
+    if (!years.has(y)) years.set(y, { v: 0, r: 0, f: 0, vu: 0, ru: 0, fu: 0, priced: 0, last: i });
+    const a = years.get(y);
+    a.v += D.v[i]; a.r += D.r[i]; a.f += D.f[i]; a.last = i;
+    if (D.p[i] != null) { a.vu += usd[i]; a.ru += minerUsd[i]; a.fu += feesUsd[i]; a.priced++; }
+  }
+  const rows = [...years].map(([y, a]) => {
+    const inUsd = a.priced > 0;
+    const ratio = inUsd ? a.ru / a.vu : a.r / a.v;
+    return { y, a, inUsd, ratio, fee: inUsd ? a.fu / a.ru : a.f / a.r };
+  });
+  const later = rows.filter(r => r.y >= 2011);
+  const maxR = Math.max(...later.map(r => r.ratio));
+  const minRow = later.reduce((m, r) => r.ratio < m.ratio ? r : m), maxRow = later.reduce((m, r) => r.ratio > m.ratio ? r : m);
+  const pct = x => fmtPct(x);
+  document.querySelector('#yearly tbody').innerHTML = rows.reverse().map(r => {
+    const partial = r.a.last === n - 1 ? `<span class="tag">do ${fmtDate(ts(n - 1)).slice(5).split('-').reverse().join('. ')}.</span>` : '';
+    const note = !r.inUsd ? '<span class="tag">v BTC, cena není</span>' : r.a.priced < 300 ? '<span class="tag">jen dny s cenou</span>' : '';
+    const tag = r === minRow ? '<span class="tag">minimum</span>' : r === maxRow ? '<span class="tag">maximum od 2011</span>' : '';
+    const w = Math.min(100, 100 * r.ratio / maxR);
+    return `<tr class="${r === minRow || r === maxRow ? 'hi' : ''}"><td>${r.y}${partial}</td>` +
+      `<td>${r.inUsd ? '$' + fmtBig(r.a.vu) : fmtBig(r.a.v) + ' BTC'}</td>` +
+      `<td>${r.inUsd ? '$' + fmtBig(r.a.ru) : fmtBig(r.a.r) + ' BTC'}</td>` +
+      `<td>${pct(r.fee)}</td>` +
+      `<td><span class="rcell">${tag}${note}<span>${pct(r.ratio)}</span><span class="rbar" aria-hidden="true"><i style="width:${w.toFixed(1)}%"></i></span></span></td></tr>`;
+  }).join('');
+  document.getElementById('yearly-foot').textContent =
+    `Od roku 2011 se poměr pohybuje mezi ${pct(minRow.ratio)} (${minRow.y}) a ${pct(maxRow.ratio)} (${maxRow.y}); za posledních 365 dní je ${pct(sumLast(minerUsd) / sumLast(usd))}. Pruh má měřítko 0–${pct(maxR)}, u let 2009 a 2010 je proto plný.`;
+  const r365 = sumLast(minerUsd) / sumLast(usd);
+  document.getElementById('m-ratio').textContent = pct(r365);
+  document.getElementById('m-cover').textContent = Math.round(1 / r365) + ' USD';
+  document.getElementById('m-fee').textContent = pct(sumLast(feesUsd) / sumLast(minerUsd));
+  // conclusion: last ten complete years (the current year is partial while the data ends before 31 Dec)
+  const end = new Date(ts(n - 1)), endsYear = end.getUTCMonth() === 11 && end.getUTCDate() === 31;
+  const full = rows.filter(r => r.inUsd && (r.a.last < n - 1 || endsYear)).sort((a, b) => a.y - b.y).slice(-10);
+  const zMin = full.reduce((m, r) => r.ratio < m.ratio ? r : m), zMax = full.reduce((m, r) => r.ratio > m.ratio ? r : m);
+  document.getElementById('z-span').textContent = `${full[0].y}–${full[full.length - 1].y}`;
+  document.getElementById('z-min').textContent = `${pct(zMin.ratio)} (${zMin.y})`;
+  document.getElementById('z-max').textContent = `${pct(zMax.ratio)} (${zMax.y})`;
+  const lower = full.filter(r => r.ratio < r365).map(r => r.y);
+  const list = lower.length > 1 ? lower.slice(0, -1).join(', ') + ' a ' + lower[lower.length - 1] : String(lower[0]);
+  document.getElementById('z-lower').innerHTML = lower.length
+    ? `Důležité je, že síť už fungovala i s nižším poměrem, než má dnes. Za posledních 365 dní je poměr <b>${pct(r365)}</b>, ale v ${lower.length > 1 ? 'letech' : 'roce'} <b>${list}</b> byl nižší, nejníž <b>${pct(zMin.ratio)} v roce ${zMin.y}</b>. Na každý dolar zabezpečení tehdy připadalo víc přenesené hodnoty než dnes, a přesto se nikomu nepodařilo platby v bitcoinu útokem zvrátit.`
+    : `Za posledních 365 dní je poměr <b>${pct(r365)}</b>, nejníž za celé desetiletí. Na každý dolar zabezpečení tak dnes připadá víc přenesené hodnoty než kdykoli dřív.`;
+  function sumLast(a) { return a.slice(-365).reduce((s, x) => s + x, 0); }
+})();
+
+// chart
+const el = document.getElementById('chart');
+let chart, scale = 'value', win = 7, range = { start: 0, end: 100 };
+const visible = { 'Objem BTC': false, 'Hodnota USD': true, 'Těžaři USD': true, 'Nové BTC USD': false, 'Poplatky USD': false, 'Poměr': true, 'Cena BTC': true };
+const css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+
+const ratioTitle = 'Security budget – poměr odměny těžařů a přenesené hodnoty mezi nezávislými entitami po bitcoinové síti';
+// ECharts ignores width/overflow on axis names, so long names are wrapped by hand: measure words, join lines with \n
+const measure = document.createElement('canvas').getContext('2d');
+function wrapText(text, font, maxW) {
+  measure.font = font;
+  const lines = [];
+  for (const w of text.split(' ')) {
+    const last = lines[lines.length - 1];
+    if (last != null && measure.measureText(last + ' ' + w).width <= maxW) lines[lines.length - 1] = last + ' ' + w;
+    else lines.push(w);
+  }
+  return lines.join('\n');
+}
+
+function option() {
+  const ratioFont = el.clientWidth < 600 ? 15 : 22, ratioLh = Math.round(ratioFont * 1.3);
+  const ratioName = wrapText(ratioTitle, `600 ${ratioFont}px "IBM Plex Sans"`, el.clientWidth - 16);
+  // the ratio grid starts below its (possibly wrapped) title: value grid bottom + title lines + axis name gap
+  const ratioTop = Math.round(el.clientHeight * (0.222 + 0.245) + 80 + ratioName.split('\n').length * ratioLh);
+  const t = css('--text'), t2 = css('--text-2'), g = css('--grid'), ln = css('--line');
+  const btcS = smooth(D.v, win), usdS = smooth(usd, win);
+  const minerS = smooth(minerUsd, win), subsidyS = smooth(subsidyUsd, win), feesS = smooth(feesUsd, win);
+  const ratioS = minerS.map((m, i) => m != null && usdS[i] > 0 ? 100 * m / usdS[i] : null);
+  const fmtP = v => (v < 0.1 ? +v.toFixed(3) : v < 1 ? +v.toFixed(2) : v < 10 ? +v.toFixed(1) : Math.round(v)).toLocaleString('cs-CZ') + ' %';
+  const pos = x => scale === 'log' ? (x > 0 ? x : null) : x;
+  const series = (arr) => arr.map((y, i) => [ts(i), y == null ? null : pos(y)]);
+  const axisLabel = { color: t2, fontFamily: 'IBM Plex Mono', fontSize: 11 };
+  const yAxis = (posn, fmt, name, color, gridIndex = 0) => ({
+    type: scale, gridIndex, position: posn, name, min: scale === 'log' ? undefined : 0,
+    nameTextStyle: { color, fontSize: 11, fontWeight: 500 },
+    axisLabel: { ...axisLabel, formatter: fmt },
+    axisLine: { show: true, lineStyle: { color } }, axisTick: { show: false },
+    splitLine: { show: posn === 'left', lineStyle: { color: g } },
+  });
+  const label = win === 1 ? '' : ` (${win}D průměr)`;
+  // in linear mode the early years (ratio in hundreds of %) would flatten everything else, so the ratio axis tops out at 10 %
+  const ratioCap = 10;
+  const showBtc = visible['Objem BTC'];
+  const showUsd = visible['Hodnota USD'] || visible['Těžaři USD'] || visible['Nové BTC USD'] || visible['Poplatky USD'];
+  return {
+    animation: false,
+    textStyle: { fontFamily: 'IBM Plex Sans' },
+    legend: { show: false, selected: { ...visible } },
+    // grid index → content: 0 transfer value, 1 ratio, 2 price; on screen top to bottom: price, value, ratio
+    grid: [
+      { left: 64, right: 72, top: '22.2%', height: '24.5%' },
+      { left: 64, right: 72, top: ratioTop, bottom: 72 },
+      { left: 64, right: 72, top: 32, height: '14.8%' },
+    ],
+    xAxis: [0, 1, 2].map(gi => ({
+      type: 'time', gridIndex: gi, axisLine: { lineStyle: { color: ln } }, axisTick: { show: false },
+      axisLabel: { ...axisLabel, hideOverlap: true, show: gi === 1 }, splitLine: { show: false },
+      axisPointer: { label: { show: gi === 1 } },
+    })),
+    yAxis: [
+      { ...yAxis('right', fmtBig, 'BTC', css('--btc')), show: showBtc,
+        splitLine: { show: !showUsd, lineStyle: { color: g } } },
+      { ...yAxis('left', v => '$' + fmtBig(v), 'USD', css('--usd')), show: showUsd },
+      { ...yAxis('left', v => '$' + fmtBig(v), 'Cena BTC', css('--price'), 2), splitLine: { show: true, lineStyle: { color: g } } },
+      { ...yAxis('left', fmtP, ratioName, css('--ratio'), 1),
+        splitLine: { show: true, lineStyle: { color: g } },
+        max: scale === 'log' ? undefined : v => Math.min(v.max, ratioCap),
+        // the name doubles as the bottom chart's title; it starts 8 px from the chart edge
+        nameTextStyle: { color: css('--ratio'), fontSize: ratioFont, fontWeight: 600, align: 'left',
+          padding: [0, 0, 4, -56], lineHeight: ratioLh } },
+    ],
+    axisPointer: { link: [{ xAxisIndex: 'all' }], lineStyle: { color: t2, type: 'dashed' }, label: { backgroundColor: t, color: css('--surface'), fontFamily: 'IBM Plex Mono' } },
+    tooltip: {
+      trigger: 'axis', backgroundColor: css('--surface'), borderColor: ln,
+      textStyle: { color: t, fontFamily: 'IBM Plex Mono', fontSize: 12 },
+      axisPointer: { type: 'line', label: { formatter: p => p.axisDimension === 'x' ? fmtDate(p.value) : fmtBig(p.value) } },
+      formatter: ps => {
+        if (!ps.length) return '';
+        const i = Math.round((ps[0].value[0] - D.start) / DAY);
+        const row = (c, k, v) => `<div style="display:flex;gap:16px;justify-content:space-between"><span><span style="display:inline-block;width:10px;height:3px;border-radius:2px;background:${c};vertical-align:middle;margin-right:6px"></span>${k}</span><b style="font-weight:500">${v}</b></div>`;
+        const head = `<div style="margin-bottom:4px;color:${t2}">${fmtDate(ts(i))}${label}</div>`;
+        return head +
+          (visible['Cena BTC'] ? row(css('--price'), 'Cena BTC', fmtUsd(D.p[i])) : '') +
+          (visible['Objem BTC'] ? row(css('--btc'), 'Objem', fmtNum(btcS[i]) + ' BTC') : '') +
+          (visible['Hodnota USD'] ? row(css('--usd'), 'Přenesená hodnota', fmtUsd(usdS[i])) : '') +
+          (visible['Těžaři USD'] ? row(css('--miner'), 'Odměna těžařů', fmtUsd(minerS[i])) : '') +
+          (visible['Nové BTC USD'] ? row(css('--subsidy'), '· nové BTC', fmtUsd(subsidyS[i])) : '') +
+          (visible['Poplatky USD'] ? row(css('--fees'), '· poplatky', fmtUsd(feesS[i])) : '') +
+          (visible['Poměr'] ? row(css('--ratio'), 'Těžaři / hodnota', ratioS[i] == null ? '–' : fmtP(ratioS[i])) : '');
+      },
+    },
+    dataZoom: [
+      { type: 'inside', xAxisIndex: [0, 1, 2], start: range.start, end: range.end },
+      { type: 'slider', xAxisIndex: [0, 1, 2], start: range.start, end: range.end, height: 22, bottom: 14,
+        borderColor: ln, fillerColor: 'rgba(128,128,128,.12)', backgroundColor: 'transparent',
+        dataBackground: { lineStyle: { color: t2, opacity: .5 }, areaStyle: { color: t2, opacity: .08 } },
+        selectedDataBackground: { lineStyle: { color: css('--btc') }, areaStyle: { color: css('--btc'), opacity: .15 } },
+        handleStyle: { color: css('--surface'), borderColor: t2 }, moveHandleStyle: { color: t2, opacity: .3 },
+        textStyle: { color: t2, fontFamily: 'IBM Plex Mono', fontSize: 11 }, labelFormatter: v => fmtDate(v) },
+    ],
+    series: [
+      { name: 'Objem BTC', type: 'line', yAxisIndex: 0, data: series(btcS), showSymbol: false, sampling: 'lttb',
+        lineStyle: { width: win === 1 ? 1 : 1.5, color: css('--btc') }, itemStyle: { color: css('--btc') } },
+      { name: 'Hodnota USD', type: 'line', yAxisIndex: 1, data: series(usdS), showSymbol: false, sampling: 'lttb',
+        lineStyle: { width: win === 1 ? 1 : 1.5, color: css('--usd') }, itemStyle: { color: css('--usd') } },
+      { name: 'Těžaři USD', type: 'line', yAxisIndex: 1, data: series(minerS), showSymbol: false, sampling: 'lttb',
+        lineStyle: { width: win === 1 ? 1 : 1.5, color: css('--miner') }, itemStyle: { color: css('--miner') } },
+      { name: 'Nové BTC USD', type: 'line', yAxisIndex: 1, data: series(subsidyS), showSymbol: false, sampling: 'lttb',
+        lineStyle: { width: 1.25, type: [4, 3], color: css('--subsidy') }, itemStyle: { color: css('--subsidy') } },
+      { name: 'Poplatky USD', type: 'line', yAxisIndex: 1, data: series(feesS), showSymbol: false, sampling: 'lttb',
+        lineStyle: { width: 1.25, type: [4, 3], color: css('--fees') }, itemStyle: { color: css('--fees') } },
+      { name: 'Poměr', type: 'line', xAxisIndex: 1, yAxisIndex: 3, data: series(ratioS), showSymbol: false, sampling: 'lttb',
+        lineStyle: { width: 2.5, color: css('--ratio') }, itemStyle: { color: css('--ratio') } },
+      { name: 'Cena BTC', type: 'line', xAxisIndex: 2, yAxisIndex: 2, showSymbol: false, sampling: 'lttb',
+        data: D.p.map((p, i) => [ts(i), p]).filter(d => d[1] != null),
+        lineStyle: { width: 1.5, color: css('--price') }, itemStyle: { color: css('--price') } },
+    ],
+  };
+}
+
+function render() {
+  if (chart) chart.dispose();
+  chart = echarts.init(el, null, { renderer: 'canvas' });
+  chart.setOption(option());
+  chart.on('dataZoom', () => {
+    const z = chart.getOption().dataZoom[0];
+    range = { start: z.start, end: z.end };
+    document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  });
+}
+render();
+// the canvas keeps whatever font was available at first render, so draw again once IBM Plex has loaded
+document.fonts?.ready.then(render);
+// re-render (not just resize) when the width changes, so the wrapped ratio axis name gets the new width
+let resizeTimer, lastWidth = el.clientWidth;
+window.addEventListener('resize', () => {
+  chart.resize();
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (el.clientWidth !== lastWidth) { lastWidth = el.clientWidth; render(); } }, 200);
+});
+new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+
+const press = (group, b) => document.querySelectorAll(`#${group} button`).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+document.getElementById('range').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const days = +b.dataset.r;
+  range = days ? { start: Math.max(0, 100 * (1 - days / n)), end: 100 } : { start: 0, end: 100 };
+  chart.dispatchAction({ type: 'dataZoom', start: range.start, end: range.end });
+  press('range', b);
+});
+document.getElementById('scale').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  scale = b.dataset.s; press('scale', b); render();
+});
+document.getElementById('toggles').addEventListener('change', e => {
+  const name = e.target.dataset.series; if (!name) return;
+  visible[name] = e.target.checked;
+  render();
+});
+document.getElementById('smooth').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  win = +b.dataset.m; press('smooth', b); render();
+});
+</script>
